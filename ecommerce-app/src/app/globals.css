@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+/* dark: classes apply when <html> has the "dark" class (set by ThemeToggle) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+}
+
+body {
+  @apply bg-white text-gray-900;
+}
+
+/*
+ * Dark mode: instead of adding dark: classes to every component, the gray scale
+ * is flipped (light grays become dark and dark grays become light), and the pale
+ * tint backgrounds become deep tints. Components keep their normal classes.
+ */
+.dark {
+  color-scheme: dark;
+  --color-gray-50: #111827;
+  --color-gray-100: #1f2937;
+  --color-gray-200: #2b3544;
+  --color-gray-300: #4b5563;
+  --color-gray-400: #6b7280;
+  --color-gray-500: #9ca3af;
+  --color-gray-600: #d1d5db;
+  --color-gray-700: #e5e7eb;
+  --color-gray-800: #f3f4f6;
+  --color-gray-900: #f9fafb;
+
+  --color-indigo-50: #1e1b4b;
+  --color-indigo-100: #312e81;
+  --color-red-50: #3f0d0d;
+  --color-red-200: #7f1d1d;
+  --color-green-50: #052e16;
+  --color-green-200: #14532d;
+  --color-blue-50: #172554;
+  --color-amber-50: #422006;
+}
+
+/* White surfaces become the page's dark background ("white" text stays white).
+   body is listed too: its white comes from @apply above, not from a class. */
+.dark body,
+.dark :is(.bg-white, .bg-white\/95) {
+  background-color: #0b0f19;
+}
+.dark .bg-white\/95 {
+  background-color: rgb(11 15 25 / 0.95);
+}
+
+/* Dark text colors used on pale tints need lighter shades on dark tints */
+.dark .text-indigo-700 { color: #a5b4fc; }
+.dark .text-red-700 { color: #fca5a5; }
+.dark .text-green-700 { color: #86efac; }
+.dark .text-green-800 { color: #bbf7d0; }
+.dark .text-blue-700 { color: #93c5fd; }
+.dark .text-amber-700 { color: #fcd34d; }
+
+/* A clear outline for keyboard users on every link, button and field */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  @apply outline-2 outline-offset-2 outline-indigo-600;
+}
+
+/* Respect the "reduce motion" system setting */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
