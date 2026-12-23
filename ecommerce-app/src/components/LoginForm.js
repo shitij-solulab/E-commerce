@@ -56,9 +56,6 @@ export default function LoginForm({ redirectTo }) {
         {isPending ? "Logging in..." : "Login"}
       </button>
 
-      <p className="rounded-lg bg-gray-50 p-3 text-center text-sm text-gray-600">
-        Test account: <strong>johnd</strong> / <strong>m38rmF$</strong>
-      </p>
     </form>
   );
 }

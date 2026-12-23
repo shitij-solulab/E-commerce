@@ -36,9 +36,6 @@ export default function LoginForm() {
       >
         {isPending ? "Logging in..." : "Login"}
       </button>
-      <p className="rounded-lg bg-gray-50 p-3 text-center text-sm text-gray-600">
-        Test admin: <strong>mor_2314</strong> / <strong>83r5^_</strong>
-      </p>
     </form>
   );
 }
