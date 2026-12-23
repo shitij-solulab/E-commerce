@@ -1,22 +1,37 @@
 // Product data: the Fake Store API (https://fakestoreapi.com/docs) plus the
 // products the admin added (lib/customProducts.js).
-// "use cache" keeps the results on the server, so the API is not
+// If the API can't be reached (some hosts, e.g. Vercel, get errors from it), a
+// saved copy of the same data (src/seed/catalog.json) is used, so the store
+// keeps working. "use cache" keeps the results on the server, so the API is not
 // called on every page visit. Every export here must be async.
 "use cache";
 
 import { cacheTag } from "next/cache";
 import { API_BASE_URL } from "@/config/site";
 import { getCustomProducts } from "@/lib/customProducts";
+import catalog from "@/seed/catalog.json";
 
 // Adding or deleting a product calls revalidateTag(PRODUCTS_TAG) to refresh these caches
 const PRODUCTS_TAG = "products";
+const API_TIMEOUT_MS = 5000;
+
+// Returns the API's JSON (null for an empty body), or undefined if the call failed
+async function fetchFromApi(path) {
+  try {
+    const res = await fetch(`${API_BASE_URL}${path}`, { signal: AbortSignal.timeout(API_TIMEOUT_MS) });
+    if (!res.ok) throw new Error(`status ${res.status}`);
+    const text = await res.text();
+    return text ? JSON.parse(text) : null; // the API answers unknown ids with an empty body
+  } catch (error) {
+    console.warn(`Fake Store API ${path} failed (${error.message}); using the saved copy.`);
+    return undefined;
+  }
+}
 
 export async function getProducts() {
   cacheTag(PRODUCTS_TAG);
-  const res = await fetch(`${API_BASE_URL}/products`);
-  if (!res.ok) throw new Error(`Failed to load products (${res.status})`);
-  const [apiProducts, customProducts] = await Promise.all([res.json(), getCustomProducts()]);
-  return [...apiProducts, ...customProducts];
+  const [apiProducts, customProducts] = await Promise.all([fetchFromApi("/products"), getCustomProducts()]);
+  return [...(apiProducts ?? catalog.products), ...customProducts];
 }
 
 // Returns null when the product does not exist.
@@ -25,18 +40,13 @@ export async function getProduct(id) {
   const custom = (await getCustomProducts()).find((product) => String(product.id) === String(id));
   if (custom) return custom;
 
-  const res = await fetch(`${API_BASE_URL}/products/${id}`);
-  if (!res.ok) throw new Error(`Failed to load product ${id} (${res.status})`);
-
-  // The API answers unknown ids with 200 and an empty body.
-  const text = await res.text();
-  return text ? JSON.parse(text) : null;
+  const product = await fetchFromApi(`/products/${id}`);
+  if (product !== undefined) return product;
+  return catalog.products.find((p) => String(p.id) === String(id)) ?? null;
 }
 
 export async function getCategories() {
-  const res = await fetch(`${API_BASE_URL}/products/categories`);
-  if (!res.ok) throw new Error(`Failed to load categories (${res.status})`);
-  return res.json();
+  return (await fetchFromApi("/products/categories")) ?? catalog.categories;
 }
 
 const SORTERS = {

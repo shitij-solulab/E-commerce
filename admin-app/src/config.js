@@ -6,8 +6,6 @@ export const ADMIN_USERNAMES = ["mor_2314"];
 // Own cookie name, separate from the store's "session" cookie
 export const SESSION_COOKIE = "admin_session";
 
-export const FAKE_STORE_URL = "https://fakestoreapi.com";
-
 export const NAV_LINKS = [
   { href: "/", label: "Orders" },
   { href: "/products", label: "Products" },

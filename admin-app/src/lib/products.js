@@ -1,11 +1,9 @@
 import "server-only";
-import { FAKE_STORE_URL } from "@/config";
+import { storeApi } from "@/lib/store";
 
-// Product id -> title, for showing names next to reviews and questions
+// Product id -> title, for showing names next to reviews and questions.
+// Comes from the store (Fake Store products + ones added here).
 export async function getProductTitles() {
-  "use cache"; // the catalog rarely changes
-  const res = await fetch(`${FAKE_STORE_URL}/products`);
-  if (!res.ok) return new Map();
-  const products = await res.json();
+  const { products } = await storeApi("/catalog");
   return new Map(products.map((p) => [p.id, p.title]));
 }

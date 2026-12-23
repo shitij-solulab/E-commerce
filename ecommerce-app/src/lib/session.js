@@ -1,19 +1,38 @@
 import "server-only";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { SESSION_COOKIE } from "@/config/site";
 
 const ONE_WEEK_SECONDS = 60 * 60 * 24 * 7;
 
-// The Fake Store token is a JWT whose payload holds { sub, user }
-// (sub is the user id).
-// We can't verify its signature (the API does not share its secret),
-// so we only read it. The cookie is httpOnly, so page scripts can't read it.
+// The session cookie is "<payload>.<signature>": payload is { sub, user, exp } as
+// base64url JSON, signed with SESSION_SECRET (HMAC-SHA256). Without the secret
+// nobody can make or change a cookie, so its user id can be trusted.
+
+function getSecret() {
+  const secret = process.env.SESSION_SECRET;
+  if (!secret || secret.length < 32) {
+    throw new Error("SESSION_SECRET is missing or too short (min 32 characters). Set it in .env.local / Vercel.");
+  }
+  return secret;
+}
+
+const sign = (payload) => createHmac("sha256", getSecret()).update(payload).digest("base64url");
+
+// Returns { userId, username } for a valid, unexpired token, otherwise null
 function readToken(token) {
   try {
-    const payload = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString());
-    return payload.user && payload.sub ? { userId: payload.sub, username: payload.user } : null;
-  } catch {
+    const [payload, signature] = token.split(".");
+    const expected = Buffer.from(sign(payload));
+    const given = Buffer.from(signature ?? "");
+    if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
+
+    const { sub, user, exp } = JSON.parse(Buffer.from(payload, "base64url").toString());
+    if (!sub || !user || Date.now() / 1000 > exp) return null;
+    return { userId: sub, username: user };
+  } catch (error) {
+    if (error.message.startsWith("SESSION_SECRET")) console.error(error.message);
     return null;
   }
 }
@@ -31,8 +50,12 @@ export async function requireSession(returnTo) {
   return session;
 }
 
-export async function createSession(token) {
-  (await cookies()).set(SESSION_COOKIE, token, {
+// user: { userId, username } from lib/auth.js
+export async function createSession({ userId, username }) {
+  const exp = Math.floor(Date.now() / 1000) + ONE_WEEK_SECONDS;
+  const payload = Buffer.from(JSON.stringify({ sub: userId, user: username, exp })).toString("base64url");
+
+  (await cookies()).set(SESSION_COOKIE, `${payload}.${sign(payload)}`, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",

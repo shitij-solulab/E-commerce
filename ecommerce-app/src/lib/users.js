@@ -1,16 +1,22 @@
-// User details from the Fake Store API, cached per user id.
-"use cache";
+import "server-only";
+import seed from "@/seed/users.json";
 
-import { API_BASE_URL } from "@/config/site";
+// The Fake Store test users, saved in src/seed/users.json (passwords only as
+// scrypt hashes). Kept locally so login and profiles work on any host, even
+// where the Fake Store API can't be reached.
 
-// Returns the user without the password field, or null if not found
-export async function getUser(id) {
-  const res = await fetch(`${API_BASE_URL}/users/${id}`);
-  if (!res.ok) throw new Error(`Failed to load user ${id} (${res.status})`);
-
-  const text = await res.text();
-  if (!text) return null;
-
-  const { password, __v, ...user } = JSON.parse(text); // drop fields we never show
+// Removes fields the app never shows
+function toPublic({ passwordHash, ...user }) {
   return user;
+}
+
+// Returns the user (without the password hash), or null if not found
+export async function getUser(id) {
+  const user = seed.users.find((u) => String(u.id) === String(id));
+  return user ? toPublic(user) : null;
+}
+
+// For lib/auth.js only: includes the password hash
+export function findUserForLogin(username) {
+  return seed.users.find((u) => u.username === username) ?? null;
 }

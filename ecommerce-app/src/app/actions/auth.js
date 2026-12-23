@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { login } from "@/lib/auth";
+import { verifyLogin } from "@/lib/auth";
 import { createSession, deleteSession } from "@/lib/session";
 
 // Only allow redirects to pages on this site (blocks "//evil.com")
@@ -19,11 +19,14 @@ export async function loginAction(prevState, formData) {
     return { error: "Please enter your username and password.", username };
   }
 
+  const user = await verifyLogin(username, password);
+  if (!user) return { error: "Invalid username or password", username };
+
   try {
-    const token = await login(username, password);
-    await createSession(token);
+    await createSession(user);
   } catch (error) {
-    return { error: error.message, username };
+    console.error(error.message); // e.g. SESSION_SECRET not set
+    return { error: "Login is not available right now. Please try again later.", username };
   }
 
   // redirect() must be called outside try/catch: it works by throwing

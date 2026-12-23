@@ -2,7 +2,7 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { ADMIN_USERNAMES, FAKE_STORE_URL } from "@/config";
+import { ADMIN_USERNAMES } from "@/config";
 import { createSession, deleteSession, getAdmin } from "@/lib/session";
 import { storeApi } from "@/lib/store";
 
@@ -16,20 +16,19 @@ export async function loginAction(prevState, formData) {
   // Checked before the password, so non-admins learn nothing about their password here
   if (!ADMIN_USERNAMES.includes(username)) return { error: "This account doesn't have admin access.", username };
 
-  let res;
+  // The store checks the password (it owns the user accounts)
   try {
-    res = await fetch(`${FAKE_STORE_URL}/auth/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username, password }),
-    });
-  } catch {
-    return { error: "Login service is unreachable. Please try again.", username };
+    await storeApi("/login", { method: "POST", body: { username, password } });
+  } catch (error) {
+    return { error: error.message, username };
   }
-  if (res.status === 401) return { error: "Invalid username or password.", username };
-  if (!res.ok) return { error: "Login failed. Please try again later.", username };
 
-  await createSession((await res.json()).token);
+  try {
+    await createSession(username);
+  } catch (error) {
+    console.error(error.message); // e.g. SESSION_SECRET not set
+    return { error: "Login is not available right now. Please try again later.", username };
+  }
   redirect("/");
 }
 

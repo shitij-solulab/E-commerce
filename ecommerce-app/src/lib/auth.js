@@ -1,23 +1,25 @@
 import "server-only";
-import { API_BASE_URL } from "@/config/site";
+import { scrypt, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
+import { findUserForLogin } from "@/lib/users";
 
-// Logs in with the Fake Store API and returns the token.
-// Test accounts: https://fakestoreapi.com/users
-export async function login(username, password) {
-  const res = await fetch(`${API_BASE_URL}/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username, password }),
-  });
+const scryptAsync = promisify(scrypt);
 
-  if (res.status === 401) throw new Error("Invalid username or password");
-  if (!res.ok) {
-    // Shows up in the server logs (e.g. Vercel → Logs), so the real cause can be found.
-    // A 403 here usually means Fake Store's firewall is blocking the hosting provider.
-    console.error(`Fake Store login failed: ${res.status} ${res.statusText}`, (await res.text()).slice(0, 200));
-    throw new Error("Login failed. Please try again later.");
-  }
+// Hashed once, so unknown usernames take as long to check as real ones
+// (the timing doesn't reveal which usernames exist).
+const DUMMY_HASH = "scrypt$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 
-  const { token } = await res.json();
-  return token;
+// Stored format: scrypt$<salt>$<hash>, both base64url
+async function matchesHash(password, stored) {
+  const [, salt, expected] = stored.split("$");
+  const expectedBytes = Buffer.from(expected, "base64url");
+  const actual = await scryptAsync(password, Buffer.from(salt, "base64url"), expectedBytes.length);
+  return timingSafeEqual(actual, expectedBytes);
+}
+
+// Checks the username and password. Returns { userId, username } or null.
+export async function verifyLogin(username, password) {
+  const user = findUserForLogin(username);
+  const isValid = await matchesHash(password, user?.passwordHash ?? DUMMY_HASH);
+  return user && isValid ? { userId: user.id, username: user.username } : null;
 }
