@@ -1,5 +1,6 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { ADMIN_USERNAMES, SESSION_COOKIE } from "@/config";
@@ -23,6 +24,7 @@ const sign = (payload) => createHmac("sha256", getSecret()).update(payload).dige
 export async function getAdmin() {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
+  await io(); // the expiry check below uses Date.now(), which must come after io()
   try {
     const [payload, signature] = token.split(".");
     const expected = Buffer.from(sign(payload));

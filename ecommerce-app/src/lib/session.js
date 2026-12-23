@@ -1,5 +1,6 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { SESSION_COOKIE } from "@/config/site";
@@ -40,7 +41,11 @@ function readToken(token) {
 // Returns { userId, username } or null when logged out
 export async function getSession() {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  return token ? readToken(token) : null;
+  if (!token) return null;
+  // readToken checks the expiry with Date.now(); with Cache Components a time value
+  // must come after io(), so it's read per request, never baked into a prerender.
+  await io();
+  return readToken(token);
 }
 
 // Use in protected pages: sends logged-out users to the login page
