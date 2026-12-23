@@ -22,9 +22,11 @@ const ICON_NAV_LINKS = NAV_LINKS.filter((link) => ICON_LINKS[link.href]);
 export default function Header({ authControls }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
-  // Close the mobile menu when a link or button in it is clicked
+  // Close the mobile menu when a link in it is clicked. Not on buttons: the avatar
+  // button opens the account menu inside it, and closing would remove that menu
+  // (and the Log out form) before it could be used.
   function closeMenuOnSelect(event) {
-    if (event.target.closest("a, button")) setIsMenuOpen(false);
+    if (event.target.closest("a")) setIsMenuOpen(false);
   }
 
   return (

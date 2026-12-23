@@ -38,9 +38,10 @@ export default function UserMenu({ username, logoutAction }) {
       </button>
 
       {isOpen && (
-        // Clicking any item closes the menu
+        // Clicking a link closes the menu. Not the Log out button: closing would remove
+        // its form before the browser submits it, and the logout would never run.
         <div
-          onClick={(e) => e.target.closest("a, button") && setIsOpen(false)}
+          onClick={(e) => e.target.closest("a") && setIsOpen(false)}
           className="absolute right-0 z-50 mt-2 w-52 overflow-hidden rounded-xl border border-gray-200 bg-white py-1 shadow-lg"
         >
           <p className="border-b border-gray-100 px-4 py-3 text-sm">
